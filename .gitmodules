@@ -1,0 +1,13 @@
+[submodule "tasks/shared/mcp-servers/plane"]
+	path = tasks/shared/mcp-servers/plane
+	url = https://github.com/sarahyun02/plane-mcp-server.git
+	branch = sarah-dev
+[submodule "tasks/shared/mcp-servers/mattermost"]
+	path = tasks/shared/mcp-servers/mattermost
+	url = https://github.com/kakehashi-inc/mcp-server-mattermost.git
+[submodule "tasks/shared/mcp-servers/prometheus"]
+	path = tasks/shared/mcp-servers/prometheus
+	url = https://github.com/pab1it0/prometheus-mcp-server.git
+[submodule "tasks/shared/mcp-servers/grafana-loki"]
+	path = tasks/shared/mcp-servers/grafana-loki
+	url = https://github.com/tumf/grafana-loki-mcp.git

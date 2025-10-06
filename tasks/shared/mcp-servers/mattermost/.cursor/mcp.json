@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "mattermost": {
+      "url": "http://localhost:8201/sse"
+    }
+  }
+}

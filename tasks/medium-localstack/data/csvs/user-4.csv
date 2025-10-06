@@ -1,0 +1,18 @@
+user_id,first_name,last_name,email,age,city,score
+u004-001,Henry,Johnson,henry.johnson@example.com,63,New York,55
+u004-002,Jack,Miller,jack.miller@example.com,76,Los Angeles,12
+u004-003,Ivy,Williams,ivy.williams@example.com,28,San Jose,49
+u004-004,Jack,Johnson,jack.johnson@example.com,20,Dallas,83
+u004-005,Bob,Williams,bob.williams@example.com,38,Chicago,56
+u004-006,Diana,Smith,diana.smith@example.com,30,Chicago,1
+u004-007,Charlie,Williams,charlie.williams@example.com,22,Chicago,46
+u004-008,Diana,Miller,diana.miller@example.com,56,San Jose,30
+u004-009,Frank,Jones,frank.jones@example.com,23,Phoenix,73
+u004-010,Henry,Davis,henry.davis@example.com,69,Philadelphia,20
+u004-011,Grace,Garcia,grace.garcia@example.com,67,Dallas,18
+u004-012,Eve,Davis,eve.davis@example.com,40,Houston,64
+u004-013,Grace,Davis,grace.davis@example.com,24,Philadelphia,69
+u004-014,Charlie,Williams,charlie.williams@example.com,70,Los Angeles,48
+u004-015,Ivy,Johnson,ivy.johnson@example.com,23,San Antonio,10
+u004-016,Charlie,Garcia,charlie.garcia@example.com,22,Dallas,57
+u004-017,Bob,Miller,bob.miller@example.com,64,Philadelphia,6

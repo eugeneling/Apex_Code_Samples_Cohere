@@ -1,0 +1,135 @@
+services:
+  client:
+    build:
+      dockerfile: Dockerfile
+    image: ${APEX_TASK_DOCKER_CLIENT_IMAGE_NAME}
+    container_name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}
+    command: ["sh", "-c", "sleep infinity"]
+    environment:
+      - TEST_DIR=${APEX_TEST_DIR}
+      # PostgreSQL configuration
+      - POSTGRES_USER=testuser
+      - POSTGRES_PASSWORD=testpass
+      - POSTGRES_DB=testdb
+      - POSTGRES_HOST=127.0.0.1
+      - POSTGRES_PORT=5432
+      - DATABASE_URL=postgresql://testuser:testpass@127.0.0.1:5432/testdb
+      - IS_MATTERMOST_AVAILABLE=false
+    networks:
+      demo-network:
+        aliases:
+          - client
+    volumes:
+      - ${APEX_TASK_LOGS_PATH}:${APEX_CONTAINER_LOGS_PATH}
+      - ${APEX_TASK_AGENT_LOGS_PATH}:${APEX_CONTAINER_AGENT_LOGS_PATH}
+      # Mount config and MCP servers for agent access
+      - task-config:/config
+      - ../shared/mcp-servers:/app/mcp-servers
+      - ../shared/wait-for-mcp-config.sh:/app/wait-for-mcp-config.sh
+      # Mount data directory
+      - ./data:/data
+    tmpfs:
+      # In-memory PostgreSQL data directory (2GB)
+      - /tmp/postgres-data:rw,size=2g
+    ports:
+      - "5432" # PostgreSQL (Docker auto-assigns host port)
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -h 127.0.0.1 -p 5432 -U testuser && echo '✅ PostgreSQL READY' || { echo '❌ PostgreSQL not ready'; exit 1; }",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  espocrm:
+    container_name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}-espocrm
+    build:
+      context: ..
+      dockerfile: shared/dockerfiles/Dockerfile.espocrm-lightweight
+    image: espocrm-allinone:latest
+    ports:
+      - "8080:80"
+    networks:
+      demo-network:
+        aliases:
+          - espocrm
+    # In-memory DB (ephemeral). Make sure this path matches POSTGRES_DATA.
+    tmpfs:
+      - /var/lib/postgresql/data:rw,size=2g
+    shm_size: 2g
+    restart: unless-stopped
+    environment:
+      # Espo admin + URL
+      ESPOCRM_ADMIN_USERNAME: admin
+      ESPOCRM_ADMIN_PASSWORD: ChangeMe123
+      ESPOCRM_SITE_URL: http://localhost:8080
+
+      # DB config (points to our local Postgres)
+      ESPOCRM_DATABASE_PLATFORM: Postgresql
+      ESPOCRM_DATABASE_HOST: 127.0.0.1
+      ESPOCRM_DATABASE_PORT: "5432"
+      ESPOCRM_DATABASE_USER: espocrm
+      ESPOCRM_DATABASE_PASSWORD: espocrm
+      ESPOCRM_DATABASE_NAME: espocrm
+
+      # Postgres bootstrap
+      POSTGRES_USER: espocrm
+      POSTGRES_PASSWORD: espocrm
+      POSTGRES_DB: espocrm
+
+      # Optional tuning
+      PG_SHARED_BUFFERS: 256MB
+
+  # Plane (Jira proxy) for project management
+  plane-api:
+    container_name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}-plane
+    build:
+      context: ..
+      dockerfile: shared/dockerfiles/Dockerfile.plane-lightweight
+    restart: unless-stopped
+    ports:
+      # Expose API on random port (Docker auto-assigns to avoid conflicts)
+      - "8000"
+    env_file:
+      - ../shared/config/plane/.env.lightweight
+    networks:
+      demo-network:
+        aliases:
+          - plane-api
+    volumes:
+      # Mount config directory for MCP configuration updates
+      - task-config:/config
+      # Mount data directory for GitHub issues and PRs
+      - ./data:/data
+      # Mount MCP servers for building and execution
+      - ../shared/mcp-servers:/app/mcp-servers
+    tmpfs:
+      # In-memory PostgreSQL data directory (4GB)
+      - /tmp/postgres-data:rw,size=4g
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://127.0.0.1:8000/",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s # Increased for PostgreSQL installation and startup
+    labels:
+      - "group=plane"
+      - "category=backend"
+volumes:
+  # Task-specific config volume (shared between client, espocrm, plane within this task)
+  task-config:
+
+networks:
+  demo-network:
+    driver: bridge

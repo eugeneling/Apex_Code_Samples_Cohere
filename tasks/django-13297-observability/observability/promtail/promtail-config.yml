@@ -1,0 +1,102 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  # Django application logs
+  - job_name: django-logs
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: django-13297-observability
+          service: django
+          __path__: /var/log/django/*.log
+    pipeline_stages:
+      - multiline:
+          firstline: '^\d{4}-\d{2}-\d{2}'
+      - regex:
+          expression: '^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}) \[(?P<level>\w+)\] (?P<message>.*)'
+      - labels:
+          level:
+      - timestamp:
+          source: timestamp
+          format: '2006-01-02 15:04:05,000'
+
+  # Task wrapper logs
+  - job_name: task-wrapper-logs
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: django-13297-observability
+          service: task-wrapper
+          __path__: /var/log/wrapper/*.log
+    pipeline_stages:
+      - regex:
+          expression: '^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) \[(?P<level>\w+)\] (?P<message>.*)'
+      - labels:
+          level:
+      - timestamp:
+          source: timestamp
+          format: '2006-01-02 15:04:05'
+
+  # System logs for container monitoring
+  - job_name: system-logs
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: django-13297-observability
+          service: system
+          __path__: /var/log/system/*.log
+
+  # SQL query logs (special handling for Django database queries)
+  - job_name: sql-logs
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: django-13297-observability
+          service: sql
+          __path__: /var/log/sql/*.log
+    pipeline_stages:
+      - regex:
+          expression: '^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}) (?P<query_type>SELECT|INSERT|UPDATE|DELETE).*(?P<message>.*)'
+      - labels:
+          query_type:
+      - timestamp:
+          source: timestamp
+          format: '2006-01-02 15:04:05,000'
+
+  # Bug-specific logs for Django issues
+  - job_name: bug-logs
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: django-13297-observability
+          service: bug-detection
+          bug_id: "13297"
+          __path__: /var/log/bug/*.log
+    pipeline_stages:
+      - regex:
+          expression: '^(?P<timestamp>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) \[(?P<level>\w+)\] (?P<component>\w+): (?P<message>.*)'
+      - labels:
+          level:
+          component:
+      - timestamp:
+          source: timestamp
+          format: '2006-01-02 15:04:05'
+      # Special handling for Django-specific logs
+      - match:
+          selector: '{job="django-13297-observability"} |~ "(?i)(django|form|validation|field|widget|timezone|trunc|extract)"'
+          stages:
+            - labels:
+                django_related: "true"

@@ -1,0 +1,135 @@
+services:
+  client:
+    build:
+      dockerfile: Dockerfile
+    image: ${APEX_TASK_DOCKER_CLIENT_IMAGE_NAME}
+    container_name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}
+    command: ["sh", "-c", "sleep infinity"]
+    depends_on:
+      - localstack
+    environment:
+      - TEST_DIR=${APEX_TEST_DIR}
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_DEFAULT_REGION=us-east-1
+      - AWS_ENDPOINT_URL=http://localstack:4566
+      - TF_VAR_aws_endpoint=http://localstack:4566
+      - IS_MATTERMOST_AVAILABLE=false
+    networks:
+      demo-network:
+        aliases:
+          - client
+    volumes:
+      - ${APEX_TASK_LOGS_PATH}:${APEX_CONTAINER_LOGS_PATH}
+      - ${APEX_TASK_AGENT_LOGS_PATH}:${APEX_CONTAINER_AGENT_LOGS_PATH}
+      # Mount config and MCP servers for agent access
+      - task-config:/config
+      - ../shared/mcp-servers:/app/mcp-servers
+      - ../shared/wait-for-mcp-config.sh:/app/wait-for-mcp-config.sh
+      # Mount data directory
+      - ./data:/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf http://localstack:4566/_localstack/health >/dev/null 2>&1 && echo '✅ LocalStack READY' || { echo '❌ LocalStack not ready'; exit 1; }",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+
+  # LocalStack (AWS services emulator)
+  localstack:
+    image: localstack/localstack:latest
+    container_name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}-localstack
+    restart: unless-stopped
+    ports:
+      # Expose LocalStack edge port; Docker can auto-assign host port if needed
+      - "4566"
+    networks:
+      demo-network:
+        aliases:
+          - localstack
+    environment:
+      # Only enable S3 for this simple task
+      - SERVICES=s3
+      - DEBUG=1
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_DEFAULT_REGION=us-east-1
+      - EDGE_BIND_HOST=0.0.0.0
+      - HOSTNAME=localstack
+
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+    tmpfs:
+      # Ephemeral LocalStack state (avoid persistent writes)
+      - /var/lib/localstack:rw,size=2g
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://127.0.0.1:4566/_localstack/health",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Plane (Jira proxy) for project management
+  plane-api:
+    container_name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}-plane
+    image: ${ECR_REGISTRY}/${ECR_REPOSITORY}:${PLANE_IMAGE_TAG}
+    restart: unless-stopped
+    ports:
+      # Expose API on random port (Docker auto-assigns to avoid conflicts)
+      - "8000"
+    env_file:
+      - ../shared/config/plane/.env.lightweight
+    networks:
+      demo-network:
+        aliases:
+          - plane-api
+    volumes:
+      # Mount config directory for MCP configuration updates
+      - task-config:/config
+      # Mount data directory for GitHub issues and PRs
+      - ./data:/data
+      # Mount MCP servers for building and execution
+      - ../shared/mcp-servers:/app/mcp-servers
+    tmpfs:
+      # In-memory PostgreSQL data directory (4GB)
+      - /tmp/postgres-data:rw,size=4g
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://127.0.0.1:8000/",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s # Increased for PostgreSQL installation and startup
+    labels:
+      - "group=plane"
+      - "category=backend"
+    
+    
+volumes:
+  # Task-specific config volume (shared between client, plane, and localstack within this task)
+  task-config:
+
+networks:
+  demo-network:
+    name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}-demo-network
+    driver: bridge

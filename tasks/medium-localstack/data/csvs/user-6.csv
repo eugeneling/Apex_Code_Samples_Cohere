@@ -1,0 +1,21 @@
+user_id,first_name,last_name,email,age,city,score
+u006-001,Alice,Jones,alice.jones@example.com,79,Chicago,6
+u006-002,Grace,Davis,grace.davis@example.com,63,Philadelphia,77
+u006-003,Jack,Davis,jack.davis@example.com,35,San Antonio,41
+u006-004,Henry,Miller,henry.miller@example.com,66,Chicago,48
+u006-005,Ivy,Miller,ivy.miller@example.com,22,Los Angeles,1
+u006-006,Henry,Garcia,henry.garcia@example.com,18,Philadelphia,4
+u006-007,Bob,Williams,bob.williams@example.com,28,New York,7
+u006-008,Henry,Brown,henry.brown@example.com,24,Dallas,43
+u006-009,Bob,Miller,bob.miller@example.com,30,Los Angeles,47
+u006-010,Henry,Martinez,henry.martinez@example.com,59,Los Angeles,29
+u006-011,Eve,Williams,eve.williams@example.com,23,Houston,19
+u006-012,Alice,Brown,alice.brown@example.com,78,San Diego,11
+u006-013,Bob,Jones,bob.jones@example.com,44,Los Angeles,27
+u006-014,Eve,Williams,eve.williams@example.com,28,San Diego,8
+u006-015,Grace,Brown,grace.brown@example.com,26,Dallas,62
+u006-016,Charlie,Williams,charlie.williams@example.com,36,Los Angeles,89
+u006-017,Bob,Davis,bob.davis@example.com,62,Houston,63
+u006-018,Jack,Williams,jack.williams@example.com,23,San Jose,37
+u006-019,Alice,Miller,alice.miller@example.com,41,Houston,37
+u006-020,Jack,Miller,jack.miller@example.com,33,Dallas,18

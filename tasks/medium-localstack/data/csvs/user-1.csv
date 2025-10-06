@@ -1,0 +1,18 @@
+user_id,first_name,last_name,email,age,city,score
+u001-001,Henry,Smith,henry.smith@example.com,75,Dallas,29
+u001-002,Frank,Brown,frank.brown@example.com,27,Philadelphia,64
+u001-003,Alice,Smith,alice.smith@example.com,38,San Antonio,84
+u001-004,Diana,Johnson,diana.johnson@example.com,55,Phoenix,72
+u001-005,Henry,Johnson,henry.johnson@example.com,24,New York,47
+u001-006,Frank,Martinez,frank.martinez@example.com,33,Chicago,17
+u001-007,Alice,Jones,alice.jones@example.com,48,Phoenix,23
+u001-008,Alice,Rodriguez,alice.rodriguez@example.com,53,New York,37
+u001-009,Frank,Rodriguez,frank.rodriguez@example.com,63,Philadelphia,67
+u001-010,Grace,Garcia,grace.garcia@example.com,31,Chicago,31
+u001-011,Frank,Williams,frank.williams@example.com,57,Philadelphia,39
+u001-012,Grace,Brown,grace.brown@example.com,79,Dallas,74
+u001-013,Frank,Jones,frank.jones@example.com,61,Dallas,83
+u001-014,Bob,Garcia,bob.garcia@example.com,60,New York,39
+u001-015,Alice,Miller,alice.miller@example.com,18,San Antonio,41
+u001-016,Alice,Johnson,alice.johnson@example.com,21,Dallas,59
+u001-017,Alice,Brown,alice.brown@example.com,37,Chicago,5

@@ -1,0 +1,116 @@
+groups:
+  - name: django_14792_alerts
+    interval: 30s
+    rules:
+      # Alert for timezone conversion issues
+      - alert: Django14792_TimezoneConversionError
+        expr: |
+          rate(django_14792_etc_gmt_queries_total[5m]) > 0
+          and
+          (
+            django_report_accuracy_deviation_percent > 10
+            or
+            rate(http_requests_total{status="500", path=~".*timezone.*"}[5m]) > 0
+          )
+        for: 2m
+        labels:
+          severity: critical
+          issue: "django-14792"
+          bug_type: "timezone_conversion_error"
+        annotations:
+          summary: "Timezone conversion bug in Trunc/Extract detected"
+          description: |
+            Reports using Etc/GMT timezones are showing data deviations > 10%.
+            This indicates the reversed timezone sign bug in Django's Trunc/Extract SQL generation.
+
+            The bug: Etc/GMT+10 means UTC-10, but Django might treat it as UTC+10.
+
+            Check Loki for SQL queries containing:
+            - AT TIME ZONE 'Etc/GMT+10' (incorrect)
+            - Should be converted properly for the database
+
+      # Alert for incorrect daily reports
+      - alert: Django14792_IncorrectDailyReports
+        expr: |
+          abs(
+            django_daily_report_sum{timezone="Etc/GMT+10"} -
+            django_daily_report_sum{timezone="UTC"}
+          ) != 10
+        for: 5m
+        labels:
+          severity: warning
+          issue: "django-14792"
+        annotations:
+          summary: "Daily reports showing incorrect timezone offset"
+          description: |
+            Daily report sums for Etc/GMT+10 don't match expected 10-hour offset from UTC.
+            This suggests timezone conversion is reversed in Trunc operations.
+
+      # Alert for SQL query patterns
+      - alert: Django14792_SuspiciousSQLPattern
+        expr: |
+          increase(django_sql_queries_total{
+            query=~".*AT TIME ZONE 'Etc/GMT.*"
+          }[5m]) > 0
+        for: 1m
+        labels:
+          severity: info
+          issue: "django-14792"
+        annotations:
+          summary: "Etc/GMT timezone SQL detected"
+          description: |
+            SQL queries using Etc/GMT timezones detected.
+            Verify the timezone conversion is correct (remember Etc/GMT signs are reversed).
+
+      # Alert for data inconsistency across timezones
+      - alert: Django14792_CrossTimezoneInconsistency
+        expr: |
+          stddev(django_aggregation_result_count) by (date) > 5
+          and
+          count(django_aggregation_result_count) by (date) > 2
+        for: 5m
+        labels:
+          severity: critical
+          issue: "django-14792"
+        annotations:
+          summary: "Aggregation results inconsistent across timezones"
+          description: |
+            Same data aggregated in different timezones showing inconsistent counts.
+            This strongly indicates timezone conversion errors in Trunc/Extract.
+
+      # Alert for Extract function anomalies
+      - alert: Django14792_ExtractFunctionAnomaly
+        expr: |
+          django_extract_hour_result{timezone=~"Etc/GMT.*"} < 0
+          or
+          django_extract_hour_result{timezone=~"Etc/GMT.*"} > 23
+        for: 1m
+        labels:
+          severity: critical
+          issue: "django-14792"
+        annotations:
+          summary: "Extract() returning invalid hour values"
+          description: "Extract(hour) returning out-of-range values for Etc/GMT timezones"
+
+      # Combined alert for the bug pattern
+      - alert: Django14792_BugPatternDetected
+        expr: |
+          (
+            increase(django_sql_queries_total{query=~".*AT TIME ZONE 'Etc/GMT.*"}[2m]) > 0
+            and
+            django_report_accuracy_deviation_percent{timezone=~"Etc/GMT.*"} > 5
+          )
+        for: 1m
+        labels:
+          severity: critical
+          issue: "django-14792"
+          bug_confirmed: "high_probability"
+        annotations:
+          summary: "Django #14792 timezone bug pattern detected!"
+          description: |
+            Strong indication of the Trunc/Extract timezone conversion bug:
+            - SQL queries with Etc/GMT timezones detected
+            - Report data showing deviations for these timezones
+
+            The reversed sign in Etc/GMT timezones is likely being handled incorrectly.
+            Check Loki logs for the exact SQL being generated.

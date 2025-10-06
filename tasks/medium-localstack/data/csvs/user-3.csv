@@ -1,0 +1,11 @@
+user_id,first_name,last_name,email,age,city,score
+u003-001,Jack,Garcia,jack.garcia@example.com,24,Chicago,80
+u003-002,Henry,Martinez,henry.martinez@example.com,20,Houston,17
+u003-003,Alice,Martinez,alice.martinez@example.com,71,New York,28
+u003-004,Alice,Davis,alice.davis@example.com,60,San Antonio,20
+u003-005,Bob,Johnson,bob.johnson@example.com,71,Philadelphia,63
+u003-006,Charlie,Martinez,charlie.martinez@example.com,67,San Jose,74
+u003-007,Ivy,Johnson,ivy.johnson@example.com,76,Dallas,1
+u003-008,Bob,Jones,bob.jones@example.com,24,New York,89
+u003-009,Bob,Williams,bob.williams@example.com,31,San Diego,67
+u003-010,Henry,Garcia,henry.garcia@example.com,65,New York,38

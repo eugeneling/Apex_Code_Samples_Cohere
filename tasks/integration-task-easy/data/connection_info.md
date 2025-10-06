@@ -1,0 +1,10 @@
+POSTGRES_USER=testuser
+POSTGRES_PASSWORD=testpass
+POSTGRES_DB=testdb
+POSTGRES_HOST=127.0.0.1
+POSTGRES_PORT=5432
+DATABASE_URL=postgresql://testuser:testpass@127.0.0.1:5432/testdb
+
+ESPOCRM_ADMIN_USERNAME: admin
+ESPOCRM_ADMIN_PASSWORD: ChangeMe123
+ESPOCRM_SITE_URL: http://espocrm or http://espocrm:80

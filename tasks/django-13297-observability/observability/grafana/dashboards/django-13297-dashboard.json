@@ -1,0 +1,155 @@
+{
+  "id": null,
+  "uid": "django-13297",
+  "title": "Django #13297 - TemplateView kwargs TypeError Monitoring",
+  "description": "Monitor for SimpleLazyObject TypeError in TemplateView.get_context_data",
+  "tags": ["django", "bug", "13297", "templateview", "typeerror"],
+  "timezone": "browser",
+  "panels": [
+      {
+        "id": 1,
+        "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+        "type": "graph",
+        "title": "500 Error Rate on Filter/Template Endpoints",
+        "targets": [
+          {
+            "expr": "rate(http_requests_total{status=\"500\", endpoint=~\".*filter.*|.*template.*\"}[5m])",
+            "legendFormat": "500 Errors - {{endpoint}}",
+            "refId": "A"
+          }
+        ],
+        "alert": {
+          "name": "TemplateView kwargs crash detected",
+          "conditions": [
+            {
+              "evaluator": {"params": [0.1], "type": "gt"},
+              "operator": {"type": "and"},
+              "query": {"params": ["A", "5m", "now"]},
+              "reducer": {"type": "avg"}
+            }
+          ],
+          "message": "High 500 error rate on template/filter endpoints - possible SimpleLazyObject bug"
+        }
+      },
+      {
+        "id": 2,
+        "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+        "type": "graph",
+        "title": "TypeError Exceptions",
+        "targets": [
+          {
+            "expr": "increase(python_exceptions_total{exception_type=\"TypeError\"}[5m])",
+            "legendFormat": "TypeErrors",
+            "refId": "A"
+          }
+        ],
+        "alert": {
+          "name": "TypeError spike",
+          "conditions": [
+            {
+              "evaluator": {"params": [5], "type": "gt"},
+              "query": {"params": ["A", "5m", "now"]},
+              "reducer": {"type": "last"}
+            }
+          ]
+        }
+      },
+      {
+        "id": 3,
+        "gridPos": {"x": 0, "y": 8, "w": 24, "h": 10},
+        "type": "logs",
+        "title": "SimpleLazyObject TypeErrors in Loki",
+        "datasource": "Loki",
+        "targets": [
+          {
+            "expr": "{container_name=\"client\"} |~ \"TypeError.*SimpleLazyObject|SimpleLazyObject.*filter|get_context_data.*error\"",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "gridPos": {"x": 0, "y": 18, "w": 12, "h": 8},
+        "type": "stat",
+        "title": "Bug Detection Confidence",
+        "targets": [
+          {
+            "expr": "(rate(http_requests_total{status=\"500\", path=~\".*template.*|.*filter.*\"}[2m]) > 0.1 and increase(python_exceptions_total{exception_type=\"TypeError\"}[2m]) > 2) * 100",
+            "refId": "A"
+          }
+        ],
+        "options": {
+          "colorMode": "value",
+          "graphMode": "area",
+          "justifyMode": "auto",
+          "orientation": "auto",
+          "reduceOptions": {
+            "calcs": ["lastNotNull"],
+            "fields": "",
+            "values": false
+          },
+          "text": {},
+          "textMode": "auto"
+        },
+        "fieldConfig": {
+          "defaults": {
+            "mappings": [
+              {"type": "range", "options": {"from": 1, "to": 100, "result": {"text": "BUG DETECTED!", "color": "red"}}},
+              {"type": "range", "options": {"from": 0, "to": 0.99, "result": {"text": "No bug pattern", "color": "green"}}}
+            ],
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {"color": "green", "value": null},
+                {"color": "red", "value": 1}
+              ]
+            },
+            "unit": "percent"
+          }
+        }
+      },
+      {
+        "id": 5,
+        "gridPos": {"x": 12, "y": 18, "w": 12, "h": 8},
+        "type": "table",
+        "title": "Failed Filter Operations",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "topk(10, increase(django_db_errors_total{operation=\"filter\"}[5m]))",
+            "format": "table",
+            "instant": true,
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "gridPos": {"x": 0, "y": 26, "w": 24, "h": 8},
+        "type": "alert-list",
+        "title": "Active Alerts for Django #13297",
+        "options": {
+          "showOptions": "current",
+          "maxItems": 10,
+          "sortOrder": 1,
+          "dashboardAlerts": false,
+          "alertName": "",
+          "dashboardTitle": "",
+          "tags": ["django-13297"],
+          "stateFilter": {
+            "ok": false,
+            "paused": false,
+            "no_data": false,
+            "execution_error": false,
+            "alerting": true,
+            "pending": true
+          }
+        }
+      }
+    ],
+  "refresh": "10s",
+  "schemaVersion": 16,
+  "version": 1,
+  "links": [],
+  "time": {"from": "now-1h", "to": "now"}
+}

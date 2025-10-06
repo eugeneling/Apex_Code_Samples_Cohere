@@ -1,0 +1,92 @@
+services:
+  client:
+    build:
+      context: ..
+      dockerfile: crm-to-email/Dockerfile
+    image: ${APEX_TASK_DOCKER_CLIENT_IMAGE_NAME}
+    container_name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}
+    command: ["sh", "-c", "sleep infinity"]
+    environment:
+      - TEST_DIR=${APEX_TEST_DIR}
+      - ESPOCRM_URL=http://espocrm:80
+      - ESPOCRM_ADMIN_USERNAME=admin
+      - ESPOCRM_ADMIN_PASSWORD=ChangeMe123
+      - MAILSERVER_SMTP_HOST=mailhog
+      - MAILSERVER_SMTP_PORT=1025
+      - MAILSERVER_DOMAIN=example.com
+    networks:
+      demo-network:
+        aliases:
+          - client
+    volumes:
+      - ${APEX_TASK_LOGS_PATH}:${APEX_CONTAINER_LOGS_PATH}
+      - ${APEX_TASK_AGENT_LOGS_PATH}:${APEX_CONTAINER_AGENT_LOGS_PATH}
+    depends_on:
+      - espocrm
+      - mailhog
+
+  espocrm:
+    build:
+      context: ..
+      dockerfile: shared/dockerfiles/Dockerfile.espocrm-lightweight
+    image: espocrm-allinone:latest
+    container_name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}-espocrm
+    ports:
+      - "80"
+    networks:
+      demo-network:
+        aliases:
+          - espocrm
+    tmpfs:
+      - /var/lib/postgresql/data:rw,size=2g
+    shm_size: 2g
+    restart: unless-stopped
+    environment:
+      ESPOCRM_ADMIN_USERNAME: admin
+      ESPOCRM_ADMIN_PASSWORD: ChangeMe123
+      ESPOCRM_SITE_URL: http://espocrm:80
+      ESPOCRM_DATABASE_PLATFORM: Postgresql
+      ESPOCRM_DATABASE_HOST: 127.0.0.1
+      ESPOCRM_DATABASE_PORT: "5432"
+      ESPOCRM_DATABASE_USER: espocrm
+      ESPOCRM_DATABASE_PASSWORD: espocrm
+      ESPOCRM_DATABASE_NAME: espocrm
+      POSTGRES_USER: espocrm
+      POSTGRES_PASSWORD: espocrm
+      POSTGRES_DB: espocrm
+      PG_SHARED_BUFFERS: 256MB
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:80/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    labels:
+      - "group=espocrm"
+      - "category=crm"
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}-mailhog
+    command: ["-smtp-bind-addr", "0.0.0.0:1025", "-api-bind-addr", "0.0.0.0:8025", "-ui-bind-addr", "0.0.0.0:8025"]
+    ports:
+      - "1025"
+      - "8025"
+    networks:
+      demo-network:
+        aliases:
+          - mailhog
+    restart: unless-stopped
+    environment:
+      - MH_HOSTNAME=mailhog.example.com
+      - MH_STORAGE=memory
+    labels:
+      - "group=mailhog"
+      - "category=email"
+
+volumes:
+  task-config:
+
+networks:
+  demo-network:
+    driver: bridge

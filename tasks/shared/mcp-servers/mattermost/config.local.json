@@ -1,0 +1,12 @@
+{
+  "mattermostUrl": "http://mattermost-server:8065/api/v4",
+  "token": "3yggj8j7j7yfzewt8ekojcd7cc",
+  "teamId": "test-demo",
+  "monitoring": {
+    "enabled": false,
+    "schedule": "*/15 * * * *",
+    "channels": ["general"],
+    "topics": ["general"],
+    "messageLimit": 50
+  }
+}

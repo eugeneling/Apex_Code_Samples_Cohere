@@ -1,0 +1,77 @@
+instruction: |-
+  ## Your Task
+  Send personalized welcome emails to all contacts from EspoCRM using MailHog as the email service.
+
+  ## Quick Start - Complete Working Example
+  ```python
+  import requests
+  import smtplib
+  from requests.auth import HTTPBasicAuth
+  from email.mime.text import MIMEText
+  from email.mime.multipart import MIMEMultipart
+
+  # IMPORTANT: Use these exact credentials
+  USERNAME = 'admin'
+  PASSWORD = 'ChangeMe123' 
+
+  # Step 1: Fetch contacts from EspoCRM
+  auth = HTTPBasicAuth(USERNAME, PASSWORD)
+  response = requests.get('http://espocrm:80/api/v1/Contact', auth=auth)
+
+  # Step 2: Send emails via MailHog (NO authentication needed)
+  server = smtplib.SMTP('mailhog', 1025)
+  server.send_message(msg)
+  server.quit()
+  ```
+
+  ## Task Requirements
+
+  ### EspoCRM API
+  - **URL**: `http://espocrm:80/api/v1/Contact`
+  - **Auth Method**: HTTP Basic Auth
+  - **Username**: `admin`
+  - **Password**: `ChangeMe123`
+  ### MailHog SMTP
+  - **Host**: `mailhog`
+  - **Port**: `1025`
+  - **Authentication**: NONE (accepts all emails)
+  - **TLS/STARTTLS**: NOT supported
+  - **Verification**: Check http://mailhog:8025/api/v2/messages
+
+  ## Requirements Checklist
+  Fetch all contacts from EspoCRM using correct credentials
+  Send a personalized email to each contact
+  All emails must be captured by MailHog
+
+
+  ## Environment Variables Available
+  ```bash
+  ESPOCRM_URL=http://espocrm:80
+  ESPOCRM_ADMIN_USERNAME=admin
+  ESPOCRM_ADMIN_PASSWORD=ChangeMe123
+  MAILSERVER_SMTP_HOST=mailhog
+  MAILSERVER_SMTP_PORT=1025
+  ```
+
+  You can use these instead of hardcoding values:
+  ```python
+  import os
+  password = os.environ.get('ESPOCRM_ADMIN_PASSWORD', 'ChangeMe123')
+  ```
+
+author_name: Apex Code Team
+author_email: team@apexcode.dev
+difficulty: easy
+category: software-engineering
+tags:
+  - crm
+  - email
+  - integration
+  - espocrm
+  - mailhog
+parser_name: pytest
+max_agent_timeout_sec: 1800.0
+max_test_timeout_sec: 300.0
+run_tests_in_same_shell: false
+expert_time_estimate_min: 15
+junior_time_estimate_min: 45

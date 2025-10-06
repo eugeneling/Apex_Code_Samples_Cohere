@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: 'Apex Task Dashboards'
+    orgId: 1
+    folder: 'Apex Tasks'
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /etc/grafana/provisioning/dashboards

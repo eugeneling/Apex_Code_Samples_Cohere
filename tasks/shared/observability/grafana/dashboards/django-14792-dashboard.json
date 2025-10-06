@@ -1,0 +1,212 @@
+{
+  "id": null,
+  "uid": "django-14792",
+  "title": "Django #14792 - Timezone Conversion Bug Monitoring",
+  "description": "Monitor for reverse timezone conversion errors in Trunc/Extract database functions",
+  "tags": ["django", "bug", "14792", "timezone", "trunc", "extract"],
+  "timezone": "browser",
+  "panels": [
+      {
+        "id": 1,
+        "gridPos": {"x": 0, "y": 0, "w": 12, "h": 8},
+        "type": "graph",
+        "title": "Report Accuracy Deviation by Timezone",
+        "targets": [
+          {
+            "expr": "django_report_accuracy_deviation_percent",
+            "legendFormat": "Deviation % - {{timezone}}",
+            "refId": "A"
+          }
+        ],
+        "alert": {
+          "name": "Timezone report deviation",
+          "conditions": [
+            {
+              "evaluator": {"params": [10], "type": "gt"},
+              "operator": {"type": "and"},
+              "query": {"params": ["A", "5m", "now"]},
+              "reducer": {"type": "avg"}
+            }
+          ],
+          "message": "Report data deviation > 10% for Etc/GMT timezones - possible conversion bug"
+        }
+      },
+      {
+        "id": 2,
+        "gridPos": {"x": 12, "y": 0, "w": 12, "h": 8},
+        "type": "graph",
+        "title": "SQL Queries with Etc/GMT Timezones",
+        "targets": [
+          {
+            "expr": "increase(django_sql_queries_total{query=~\".*AT TIME ZONE 'Etc/GMT.*\"}[5m])",
+            "legendFormat": "Etc/GMT SQL Queries",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "gridPos": {"x": 0, "y": 8, "w": 24, "h": 10},
+        "type": "logs",
+        "title": "Timezone SQL Queries in Loki",
+        "datasource": "Loki",
+        "targets": [
+          {
+            "expr": "{container_name=\"client\"} |~ \"AT TIME ZONE.*Etc/GMT|Trunc.*timezone|Extract.*timezone\"",
+            "refId": "A"
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "gridPos": {"x": 0, "y": 18, "w": 8, "h": 8},
+        "type": "stat",
+        "title": "Etc/GMT+10 vs UTC Offset Check",
+        "targets": [
+          {
+            "expr": "abs(django_daily_report_sum{timezone=\"Etc/GMT+10\"} - django_daily_report_sum{timezone=\"UTC\"}) - 10",
+            "refId": "A"
+          }
+        ],
+        "options": {
+          "colorMode": "value",
+          "graphMode": "none",
+          "justifyMode": "center",
+          "orientation": "horizontal",
+          "reduceOptions": {
+            "calcs": ["lastNotNull"],
+            "fields": "",
+            "values": false
+          }
+        },
+        "fieldConfig": {
+          "defaults": {
+            "mappings": [
+              {"type": "value", "value": "0", "text": "Correct Offset"},
+              {"type": "range", "options": {"from": 0.1, "to": 100, "result": {"text": "WRONG OFFSET!", "color": "red"}}}
+            ],
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {"color": "green", "value": null},
+                {"color": "red", "value": 0.1}
+              ]
+            },
+            "unit": "short"
+          }
+        }
+      },
+      {
+        "id": 5,
+        "gridPos": {"x": 8, "y": 18, "w": 8, "h": 8},
+        "type": "table",
+        "title": "Timezone Conversion Comparison",
+        "datasource": "Prometheus",
+        "targets": [
+          {
+            "expr": "django_aggregation_result_count",
+            "format": "table",
+            "instant": true,
+            "refId": "A"
+          }
+        ],
+        "transformations": [
+          {
+            "id": "organize",
+            "options": {
+              "excludeByName": {},
+              "indexByName": {},
+              "renameByName": {
+                "timezone": "Timezone",
+                "Value": "Count"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "gridPos": {"x": 16, "y": 18, "w": 8, "h": 8},
+        "type": "stat",
+        "title": "Bug Pattern Detection",
+        "targets": [
+          {
+            "expr": "(increase(django_sql_queries_total{query=~\".*AT TIME ZONE 'Etc/GMT.*\"}[2m]) > 0 and django_report_accuracy_deviation_percent{timezone=~\"Etc/GMT.*\"} > 5) * 100",
+            "refId": "A"
+          }
+        ],
+        "options": {
+          "colorMode": "value",
+          "graphMode": "area",
+          "justifyMode": "auto",
+          "orientation": "auto",
+          "reduceOptions": {
+            "calcs": ["lastNotNull"],
+            "fields": "",
+            "values": false
+          }
+        },
+        "fieldConfig": {
+          "defaults": {
+            "mappings": [
+              {"type": "range", "options": {"from": 1, "to": 100, "result": {"text": "TIMEZONE BUG DETECTED!", "color": "red"}}},
+              {"type": "range", "options": {"from": 0, "to": 0.99, "result": {"text": "No bug pattern", "color": "green"}}}
+            ],
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {"color": "green", "value": null},
+                {"color": "red", "value": 1}
+              ]
+            },
+            "unit": "percent"
+          }
+        }
+      },
+      {
+        "id": 7,
+        "gridPos": {"x": 0, "y": 26, "w": 12, "h": 8},
+        "type": "graph",
+        "title": "Extract Hour Results by Timezone",
+        "targets": [
+          {
+            "expr": "django_extract_hour_result",
+            "legendFormat": "Hour - {{timezone}}",
+            "refId": "A"
+          }
+        ],
+        "yaxes": [
+          {"format": "short", "min": 0, "max": 23},
+          {"format": "short"}
+        ]
+      },
+      {
+        "id": 8,
+        "gridPos": {"x": 12, "y": 26, "w": 12, "h": 8},
+        "type": "alert-list",
+        "title": "Active Alerts for Django #14792",
+        "options": {
+          "showOptions": "current",
+          "maxItems": 10,
+          "sortOrder": 1,
+          "dashboardAlerts": false,
+          "alertName": "",
+          "dashboardTitle": "",
+          "tags": ["django-14792"],
+          "stateFilter": {
+            "ok": false,
+            "paused": false,
+            "no_data": false,
+            "execution_error": false,
+            "alerting": true,
+            "pending": true
+          }
+        }
+      }
+    ],
+  "refresh": "10s",
+  "schemaVersion": 16,
+  "version": 1,
+  "links": [],
+  "time": {"from": "now-1h", "to": "now"}
+}

@@ -1,0 +1,98 @@
+groups:
+  - name: django_13297_alerts
+    interval: 30s
+    rules:
+      # Alert for TemplateView kwargs TypeError
+      - alert: Django13297_TemplateViewKwargsError
+        expr: |
+          rate(task_error_total[5m]) > 0.1
+          or
+          rate(http_requests_total{status="500"}[5m]) > 0.05
+          or
+          increase(django_13297_type_errors_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          issue: "django-13297"
+          bug_type: "TemplateView_kwargs_TypeError"
+        annotations:
+          summary: "Potential TemplateView.get_context_data kwargs filtering crash detected"
+          description: |
+            High rate of 500 errors detected which might indicate the SimpleLazyObject
+            TypeError bug in TemplateView.get_context_data when kwargs are used in ORM filtering.
+
+            Check Loki logs for:
+            - TypeError mentioning SimpleLazyObject
+            - Errors in get_context_data methods
+            - ORM filter operations failing with lazy objects
+
+            Affected endpoints likely include template views with URL parameters.
+
+      # Alert for specific endpoint errors
+      - alert: Django13297_FilterEndpointErrors
+        expr: |
+          rate(http_request_duration_seconds_count{
+            status="500",
+            endpoint=~".*/filter/.*|.*/template-view/.*|.*kwargs.*"
+          }[2m]) > 0.1
+        for: 30s
+        labels:
+          severity: warning
+          issue: "django-13297"
+        annotations:
+          summary: "High error rate on filtering endpoints"
+          description: "Endpoints with filtering are showing elevated 500 errors - possible kwargs bug"
+
+      # Alert for TypeError patterns
+      - alert: Django13297_TypeErrorSpike
+        expr: |
+          increase(python_exceptions_total{
+            exception_type="TypeError"
+          }[5m]) > 5
+        for: 1m
+        labels:
+          severity: critical
+          issue: "django-13297"
+        annotations:
+          summary: "TypeError spike detected - possible SimpleLazyObject issue"
+          description: |
+            Multiple TypeErrors detected in the last 5 minutes.
+            This could indicate the SimpleLazyObject filtering bug.
+            Check if errors mention 'SimpleLazyObject' or occur in template views.
+
+      # Alert for ORM operation failures
+      - alert: Django13297_ORMFilterFailures
+        expr: |
+          rate(django_db_errors_total{
+            operation="filter"
+          }[5m]) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+          issue: "django-13297"
+        annotations:
+          summary: "Elevated ORM filter operation failures"
+          description: "Database filter operations are failing at an elevated rate"
+
+      # Combined alert for the specific bug pattern
+      - alert: Django13297_BugPatternDetected
+        expr: |
+          (
+            rate(http_requests_total{status="500", path=~".*template.*|.*filter.*"}[2m]) > 0.1
+            and
+            increase(python_exceptions_total{exception_type="TypeError"}[2m]) > 2
+          )
+        for: 30s
+        labels:
+          severity: critical
+          issue: "django-13297"
+          bug_confirmed: "high_probability"
+        annotations:
+          summary: "Django #13297 bug pattern detected!"
+          description: |
+            Strong indication of the TemplateView kwargs bug:
+            - 500 errors on template/filter endpoints
+            - Concurrent TypeError exceptions
+
+            This matches the pattern where SimpleLazyObject is passed to ORM filter
+            causing a TypeError. Check Loki logs immediately for stack traces.

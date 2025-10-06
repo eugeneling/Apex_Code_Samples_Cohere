@@ -1,0 +1,21 @@
+user_id,first_name,last_name,email,age,city,score
+u009-001,Grace,Martinez,grace.martinez@example.com,72,San Diego,56
+u009-002,Eve,Rodriguez,eve.rodriguez@example.com,38,San Antonio,72
+u009-003,Jack,Johnson,jack.johnson@example.com,20,Philadelphia,95
+u009-004,Frank,Smith,frank.smith@example.com,34,Chicago,16
+u009-005,Ivy,Davis,ivy.davis@example.com,23,San Antonio,88
+u009-006,Diana,Johnson,diana.johnson@example.com,30,Phoenix,63
+u009-007,Diana,Rodriguez,diana.rodriguez@example.com,60,San Diego,33
+u009-008,Alice,Garcia,alice.garcia@example.com,56,Houston,22
+u009-009,Eve,Garcia,eve.garcia@example.com,72,San Antonio,3
+u009-010,Grace,Garcia,grace.garcia@example.com,66,Los Angeles,12
+u009-011,Grace,Miller,grace.miller@example.com,19,Philadelphia,95
+u009-012,Grace,Miller,grace.miller@example.com,26,San Jose,65
+u009-013,Frank,Martinez,frank.martinez@example.com,45,New York,100
+u009-014,Eve,Rodriguez,eve.rodriguez@example.com,19,San Diego,83
+u009-015,Eve,Johnson,eve.johnson@example.com,52,Houston,99
+u009-016,Henry,Martinez,henry.martinez@example.com,76,New York,96
+u009-017,Diana,Smith,diana.smith@example.com,44,Los Angeles,23
+u009-018,Henry,Miller,henry.miller@example.com,73,Houston,40
+u009-019,Charlie,Brown,charlie.brown@example.com,54,San Antonio,87
+u009-020,Alice,Jones,alice.jones@example.com,50,Los Angeles,77

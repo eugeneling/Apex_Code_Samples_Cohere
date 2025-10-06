@@ -1,0 +1,248 @@
+services:
+  # Main task container
+  client:
+    build:
+      context: ..
+      dockerfile: django-13297-observability/Dockerfile
+    image: ${APEX_TASK_DOCKER_CLIENT_IMAGE_NAME}
+    container_name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}
+# Let Dockerfile CMD run startup.sh
+    environment:
+      - TEST_DIR=${APEX_TEST_DIR}
+    volumes:
+      - ${APEX_TASK_LOGS_PATH}:${APEX_CONTAINER_LOGS_PATH}
+      - ${APEX_TASK_AGENT_LOGS_PATH}:${APEX_CONTAINER_AGENT_LOGS_PATH}
+      # Mount config and MCP servers for agent access
+      - task-config:/config
+      - ../shared/mcp-servers:/app/mcp-servers
+      - ./observability:/app/observability
+    networks:
+      - demo-network
+      - task-network
+    ports:
+      - "8000"  # Django test server (Docker auto-assigns host port)
+      - "8001"  # Task web wrapper (Docker auto-assigns host port)
+    depends_on:
+      grafana:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:8000/health/ | grep OK && curl -s http://localhost:8001/health | grep healthy && echo '✅ Django + Task Wrapper HEALTHY' || { echo '❌ Django/Wrapper unhealthy'; exit 1; }"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    logging:
+      driver: loki
+      options:
+        loki-url: "http://loki:3100/loki/api/v1/push"
+        loki-batch-size: "100"
+        labels: "service,container_name"
+
+  # Mattermost (Slack proxy) for team communication
+  mattermost:
+    build:
+      context: ..
+      dockerfile: shared/dockerfiles/Dockerfile.mattermost-lightweight
+    container_name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}-mattermost
+    ports:
+      - "8065"
+    networks:
+      demo-network:
+        aliases:
+          - mattermost-server
+    environment:
+      # Embedded PostgreSQL configuration for lightweight mode
+      - MM_SQLSETTINGS_DRIVERNAME=postgres
+      - MM_SQLSETTINGS_DATASOURCE=postgres://mattermost:mattermost@localhost:5433/mattermost?sslmode=disable&connect_timeout=10
+      - MM_SERVICESETTINGS_SITEURL=http://localhost:8065
+      - MM_SERVICESETTINGS_LISTENADDRESS=:8065
+      - MM_SERVICESETTINGS_ENABLEDEVELOPER=true
+      - MM_SERVICESETTINGS_ENABLEUSERACCESSTOKENS=true
+      - MM_EMAILSETTINGS_SENDEMAILNOTIFICATIONS=false
+    volumes:
+      - mattermost_data:/mattermost/data
+      - mattermost_logs:/mattermost/logs
+      - mattermost_config:/mattermost/config
+      - mattermost_plugins:/mattermost/plugins
+      # Mount data directory for Discord messages
+      - ./data:/data
+      # Mount config directory for MCP configuration updates
+      # Mount config directory for MCP configuration updates
+      - task-config:/config
+      # Mount MCP servers for building and execution
+      - ../shared/mcp-servers:/app/mcp-servers
+    tmpfs:
+      # In-memory PostgreSQL data directory for Mattermost (2GB)
+      - /tmp/mattermost-postgres-data:rw,size=2g
+    restart: unless-stopped
+    labels:
+      - "group=mattermost"
+      - "category=communication"
+
+  # Plane (Jira proxy) for project management
+  plane-api:
+    container_name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}-plane
+    build:
+      context: ..
+      dockerfile: shared/dockerfiles/Dockerfile.plane-lightweight
+    restart: unless-stopped
+    ports:
+      # Expose API on random port (Docker auto-assigns to avoid conflicts)
+      - "8000"
+    networks:
+      demo-network:
+        aliases:
+          - plane-api
+    env_file:
+      - ../shared/config/plane/.env.lightweight
+    volumes:
+      # Mount config directory for MCP configuration updates
+      - task-config:/config
+      # Mount MCP servers for building and execution
+      - ../shared/mcp-servers:/app/mcp-servers
+      # Mount data directory for GitHub issues and PRs
+      - ./data:/data
+    tmpfs:
+      # In-memory PostgreSQL data directory (4GB)
+      - /tmp/postgres-data:rw,size=4g
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:8000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s  # Increased for PostgreSQL installation and startup
+    labels:
+      - "group=plane"
+      - "category=backend"
+
+  # Observability Stack
+  loki:
+    image: grafana/loki:latest
+    container_name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}-loki
+    ports:
+      - "3100"
+    volumes:
+      - ./observability/loki/loki-config.yml:/etc/loki/local-config.yaml
+      - loki_data:/loki
+    networks:
+      task-network:
+        aliases:
+          - loki
+      demo-network:
+        aliases:
+          - loki
+    restart: unless-stopped
+    command: -config.file=/etc/loki/local-config.yaml
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:3100/ready && echo '✅ Loki READY' || { echo '❌ Loki not ready'; exit 1; }"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    labels:
+      - "group=observability"
+      - "category=logs"
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}-prometheus
+    ports:
+      - "9090"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./observability/prometheus/alerts.yml:/etc/prometheus/alerts.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-lifecycle'
+    networks:
+      - task-network
+      - demo-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:9090/-/ready && echo '✅ Prometheus READY' || { echo '❌ Prometheus not ready'; exit 1; }"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}-grafana
+    ports:
+      - "3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./observability/grafana/datasources:/etc/grafana/provisioning/datasources
+      - ./observability/grafana/dashboards:/etc/grafana/provisioning/dashboards
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    networks:
+      - task-network
+      - demo-network
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+      - loki
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:3000/api/health && echo '✅ Grafana READY' || { echo '❌ Grafana not ready'; exit 1; }"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: loki
+      options:
+        loki-url: "http://loki:3100/loki/api/v1/push"
+        labels: "group,category,container_name"
+
+  locust:
+    image: locustio/locust:latest
+    container_name: ${APEX_TASK_DOCKER_CLIENT_CONTAINER_NAME}-locust
+    ports:
+      - "8089"
+    volumes:
+      - ./observability/locustfile.py:/mnt/locust/locustfile.py
+    # Automatically run load tests: 5 users, spawn 1/sec, run forever
+    command: -f /mnt/locust/locustfile.py --host http://client:8000 --headless -u 5 -r 1 -t 0
+    environment:
+      - PYTHONUNBUFFERED=1
+    networks:
+      - task-network
+      - demo-network
+    restart: unless-stopped
+    depends_on:
+      - loki
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8089/ && echo '✅ Locust READY' || { echo '❌ Locust not ready'; exit 1; }"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: loki
+      options:
+        loki-url: "http://loki:3100/loki/api/v1/push"
+        labels: "group,category,container_name"
+
+volumes:
+  # Task-specific config volume (shared between client, mattermost, plane within this task)
+  task-config:
+  # mattermost_postgres_data removed - using in-memory PostgreSQL in mattermost-app
+  mattermost_data:
+  mattermost_logs:
+  mattermost_config:
+  mattermost_plugins:
+  # plane_postgres_data removed - using in-memory PostgreSQL in plane-api
+  # Observability volumes
+  prometheus_data:
+  grafana_data:
+  loki_data:
+
+networks:
+  task-network:
+    driver: bridge
+  demo-network:
+    driver: bridge

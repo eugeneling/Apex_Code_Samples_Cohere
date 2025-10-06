@@ -1,0 +1,22 @@
+# Basic MCP config for immediate harness recognition - services will augment with real tokens
+
+# Mattermost MCP Configuration
+export MATTERMOST_TOKEN=initial_placeholder
+export MATTERMOST_URL=http://mattermost-server:8065
+export MATTERMOST_ENDPOINT=http://mattermost-server:8065/api/v4
+export MATTERMOST_TEAM=test-demo
+
+# Plane MCP Configuration  
+export PLANE_API_KEY=initial_placeholder
+export PLANE_API_HOST_URL=http://plane-api:8000
+export PLANE_WORKSPACE_SLUG=test-demo
+
+# Prometheus MCP Configuration
+export PROMETHEUS_URL=http://prometheus:9090
+export PROMETHEUS_USERNAME=
+export PROMETHEUS_PASSWORD=
+export PROMETHEUS_TOKEN=
+
+# Grafana MCP Configuration (for Loki access)
+export GRAFANA_URL=http://grafana:3000
+export GRAFANA_API_KEY=initial_placeholder
